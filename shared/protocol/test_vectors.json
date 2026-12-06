@@ -1,0 +1,77 @@
+{
+  "udp_presence": [
+    {
+      "datagram": "HELLO|Quan|5000|online",
+      "valid": true,
+      "name": "Quan",
+      "tcp_port": 5000,
+      "status": "online"
+    },
+    {
+      "datagram": "HELLO|Lan|5003|away",
+      "valid": true,
+      "name": "Lan",
+      "tcp_port": 5003,
+      "status": "away"
+    },
+    {
+      "datagram": "HELLO|Bad|99999|online",
+      "valid": false
+    },
+    {
+      "datagram": "HELLO|X|5000",
+      "valid": false
+    },
+    {
+      "datagram": "HELLO|X|5000|busy",
+      "valid": false
+    }
+  ],
+  "tcp_frames": [
+    {
+      "description": "HEARTBEAT",
+      "json": {
+        "type": "HEARTBEAT",
+        "sender_id": "A",
+        "timestamp": 1
+      },
+      "frame_hex": "000000327b2273656e6465725f6964223a2241222c2274696d657374616d70223a312c2274797065223a22484541525442454154227d"
+    },
+    {
+      "description": "MESSAGE (UTF-8)",
+      "json": {
+        "type": "MESSAGE",
+        "message_id": "m-1",
+        "sequence_number": 1,
+        "content": "xin chào"
+      },
+      "frame_hex": "0000004f7b22636f6e74656e74223a2278696e206368c3a06f222c226d6573736167655f6964223a226d2d31222c2273657175656e63655f6e756d626572223a312c2274797065223a224d455353414745227d"
+    },
+    {
+      "description": "FILE_CHUNK + 4 byte nhị phân",
+      "json": {
+        "type": "FILE_CHUNK",
+        "chunk_index": 0
+      },
+      "binary_hex": "deadbeef",
+      "frame_hex": "000000357b226368756e6b5f696e646578223a302c22646174615f6c656e677468223a342c2274797065223a2246494c455f4348554e4b227ddeadbeef"
+    }
+  ],
+  "invalid_frames": [
+    {
+      "description": "JSON sai -> ERROR BAD_REQUEST, giữ kết nối",
+      "frame_hex": "000000097b6e6f74206a736f6e",
+      "expect": "BAD_JSON"
+    },
+    {
+      "description": "Thiếu trường type -> BAD_REQUEST",
+      "frame_hex": "000000077b2278223a317d",
+      "expect": "BAD_JSON"
+    },
+    {
+      "description": "Độ dài > 1 MiB -> FRAME_TOO_LARGE, đóng kết nối",
+      "frame_hex": "00100001",
+      "expect": "TOO_LARGE"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "version": "0.2.1",
+  "defaults": {},
+  "configurations": [
+    {
+      "type": "default",
+      "project": "CMakeLists.txt",
+      "projectTarget": "p2p_transport.exe",
+      "name": "p2p_transport (Quan, index 1)",
+      "args": [
+        "--name",
+        "Quan",
+        "--p2p-port",
+        "5001",
+        "--ctrl-port",
+        "7101",
+        "--download-dir",
+        "..\\..\\data\\Quan\\downloads"
+      ]
+    },
+    {
+      "type": "default",
+      "project": "CMakeLists.txt",
+      "projectTarget": "p2p_transport.exe",
+      "name": "p2p_transport (Minh, index 2)",
+      "args": [
+        "--name",
+        "Minh",
+        "--p2p-port",
+        "5002",
+        "--ctrl-port",
+        "7102",
+        "--download-dir",
+        "..\\..\\data\\Minh\\downloads"
+      ]
+    }
+  ]
+}

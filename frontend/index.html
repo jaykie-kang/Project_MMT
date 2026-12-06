@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P2P Chat</title>
+<style>
+:root{--bg:#f4f5f7;--panel:#fff;--line:#e2e5ea;--text:#1c2430;--muted:#6b7686;--accent:#2563eb;--accent-text:#fff;
+--mine:#2563eb;--mine-text:#fff;--theirs:#eceff4;--ok:#16a34a;--away:#d97706;--off:#9ca3af;--bad:#dc2626;}
+@media (prefers-color-scheme:dark){:root{--bg:#10141a;--panel:#171c24;--line:#2a313c;--text:#e6e9ee;--muted:#8d97a6;--accent:#3b82f6;
+--theirs:#232a35;--ok:#22c55e;--away:#f59e0b;--off:#6b7280;--bad:#f87171;}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);display:flex}
+aside{width:290px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+.me{padding:14px 16px;border-bottom:1px solid var(--line)}
+.me b{font-size:17px}.me small{color:var(--muted);display:block}
+.seg{display:inline-flex;margin-top:8px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--muted);padding:4px 12px;cursor:pointer;font:inherit;font-size:13px}
+.seg button.on{background:var(--accent);color:var(--accent-text)}
+.svc{margin-top:8px;font-size:12px;color:var(--muted)}
+h3{margin:0;padding:12px 16px 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+#peers{overflow:auto;flex:1}
+.peer{display:flex;align-items:center;gap:10px;padding:10px 16px;cursor:pointer;border-left:3px solid transparent}
+.peer:hover{background:var(--bg)}.peer.sel{background:var(--bg);border-left-color:var(--accent)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--ok);flex:none}
+.dot.away{background:var(--away)}.dot.SUSPECTED{background:var(--off);outline:2px dashed var(--away)}
+.peer .n{flex:1;min-width:0}.peer .n div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.peer small{color:var(--muted)}
+.badge{background:var(--bad);color:#fff;border-radius:10px;padding:0 7px;font-size:12px;font-weight:600}
+.link{font-size:11px;color:var(--ok)}
+.empty{padding:20px 16px;color:var(--muted)}
+header{display:flex;align-items:center;gap:12px;padding:12px 18px;background:var(--panel);border-bottom:1px solid var(--line);min-height:58px}
+header .t{flex:1;min-width:0}header b{font-size:16px}header small{color:var(--muted);display:block}
+button.btn{border:1px solid var(--line);background:var(--panel);color:var(--text);padding:6px 12px;border-radius:8px;cursor:pointer;font:inherit;font-size:13px}
+button.btn:hover{border-color:var(--accent)}
+#banner{display:none;background:#fef3c7;color:#78350f;padding:8px 18px;font-size:13px}
+@media (prefers-color-scheme:dark){#banner{background:#3b2f0b;color:#fcd34d}}
+#msgs{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:6px}
+.m{max-width:min(620px,78%);padding:8px 12px;border-radius:14px;background:var(--theirs);align-self:flex-start;white-space:pre-wrap;word-break:break-word}
+.m.me{background:var(--mine);color:var(--mine-text);align-self:flex-end}
+.m small{display:block;opacity:.7;font-size:11px;margin-top:2px;text-align:right}
+.sys{align-self:center;color:var(--muted);font-size:12px;padding:2px 10px}
+.file{align-self:stretch;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:10px 12px;font-size:13px}
+.file .bar{height:6px;background:var(--line);border-radius:4px;margin-top:6px;overflow:hidden}
+.file .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
+.file.done .bar i{background:var(--ok)}.file.fail{border-color:var(--bad)}
+.welcome{margin:auto;color:var(--muted);text-align:center;max-width:360px}
+form{display:flex;gap:8px;padding:12px 18px;background:var(--panel);border-top:1px solid var(--line);align-items:flex-end}
+textarea{flex:1;resize:none;max-height:140px;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:10px;padding:9px 12px;font:inherit}
+textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+button.send{background:var(--accent);color:var(--accent-text);border:0;padding:9px 18px;border-radius:10px;font:inherit;cursor:pointer}
+button:disabled,textarea:disabled{opacity:.5;cursor:not-allowed}
+#toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:9}
+.toast{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);padding:8px 14px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.15);max-width:340px;font-size:13px}
+.toast.warn{border-left-color:var(--away)}.toast.bad{border-left-color:var(--bad)}
+@media (max-width:700px){aside{width:100%;max-height:42%}body{flex-direction:column}}
+</style>
+</head>
+<body>
+<aside>
+  <div class="me">
+    <b id="meName">…</b><small id="meInfo">đang kết nối</small>
+    <div class="seg"><button id="stOnline" class="on">online</button><button id="stAway">away</button></div>
+    <div class="svc" id="svc"></div>
+  </div>
+  <h3>Đang online</h3>
+  <div id="peers"><div class="empty">Chưa thấy ai trong mạng LAN…</div></div>
+</aside>
+<main>
+  <header id="head" hidden>
+    <div class="t"><b id="hName"></b><small id="hInfo"></small></div>
+    <button class="btn" id="btnFile">📎 Gửi file</button>
+    <button class="btn" id="btnLeave">Rời chat</button>
+    <input type="file" id="fileInput" hidden>
+  </header>
+  <div id="banner"></div>
+  <div id="msgs"><div class="welcome"><h2>P2P Chat</h2><p>Chọn một người ở danh sách bên trái để bắt đầu. Tin nhắn đi trực tiếp giữa các máy qua TCP; Gateway chỉ điều phối.</p></div></div>
+  <form id="form" hidden>
+    <textarea id="input" rows="1" placeholder="Nhập tin nhắn, Enter để gửi (Shift+Enter xuống dòng)"></textarea>
+    <button class="send" id="btnSend" type="submit">Gửi</button>
+  </form>
+</main>
+<div id="toasts"></div>
+<script>
+"use strict";
+const qs = new URLSearchParams(location.search);
+if (qs.get("token")) { try { sessionStorage.setItem("tok", qs.get("token")); } catch (e) {} history.replaceState(null, "", location.pathname); }
+let TOKEN = ""; try { TOKEN = sessionStorage.getItem("tok") || ""; } catch (e) {}
+const $ = id => document.getElementById(id);
+const S = { me: null, peers: [], unread: {}, cur: null, msgs: new Map(), files: new Map() };
+
+async function api(method, path, body) {
+  try {
+    const r = await fetch(path + (path.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(TOKEN),
+      { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+    return await r.json();
+  } catch (e) { return { ok: false, error: "NETWORK", message: String(e) }; }
+}
+function toast(text, level) {
+  const d = document.createElement("div"); d.className = "toast " + (level || ""); d.textContent = text;
+  $("toasts").appendChild(d); setTimeout(() => d.remove(), 5000);
+}
+const fmtTime = ts => new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const fmtSize = n => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : n < 1073741824 ? (n / 1048576).toFixed(1) + " MB" : (n / 1073741824).toFixed(2) + " GB";
+const peerOf = name => S.peers.find(p => p.name === name);
+
+// ── render ────────────────────────────────────────────────────────────────
+function renderMe() {
+  if (!S.me) return;
+  $("meName").textContent = S.me.name;
+  $("meInfo").textContent = "TCP port " + S.me.tcp_port;
+  $("stOnline").classList.toggle("on", S.me.status === "online");
+  $("stAway").classList.toggle("on", S.me.status === "away");
+}
+function renderPeers() {
+  const box = $("peers"); box.textContent = "";
+  const list = S.peers.slice();
+  if (S.cur && !peerOf(S.cur)) list.push({ name: S.cur, ip: "", status: "offline", state: "OFFLINE", connected: false });
+  if (!list.length) { box.innerHTML = '<div class="empty">Chưa thấy ai trong mạng LAN…</div>'; return; }
+  for (const p of list) {
+    const row = document.createElement("div"); row.className = "peer" + (p.name === S.cur ? " sel" : "");
+    const dot = document.createElement("span"); dot.className = "dot " + (p.state === "OFFLINE" ? "" : p.state) + (p.status === "away" ? " away" : "");
+    if (p.state === "OFFLINE") dot.style.background = "var(--off)";
+    const n = document.createElement("div"); n.className = "n";
+    const a = document.createElement("div"); a.textContent = p.name;
+    const b = document.createElement("small"); b.textContent = (p.ip || "—") + " · " + p.status + (p.state === "SUSPECTED" ? " · không phản hồi" : "");
+    n.append(a, b); row.append(dot, n);
+    if (p.connected) { const l = document.createElement("span"); l.className = "link"; l.textContent = "● TCP"; row.append(l); }
+    const u = S.unread[p.name] || 0;
+    if (u) { const bd = document.createElement("span"); bd.className = "badge"; bd.textContent = u; row.append(bd); }
+    row.onclick = () => openChat(p.name);
+    box.append(row);
+  }
+}
+function renderHeader() {
+  const has = !!S.cur;
+  $("head").hidden = !has; $("form").hidden = !has;
+  if (!has) { $("banner").style.display = "none"; return; }
+  const p = peerOf(S.cur);
+  $("hName").textContent = S.cur;
+  $("hInfo").textContent = p ? `${p.ip}:${p.port} · ${p.status} · ${p.connected ? "đã kết nối TCP" : "chưa có kết nối TCP"}` : "offline";
+  const ban = $("banner");
+  if (!p) { ban.style.display = "block"; ban.textContent = S.cur + " đang offline. Tin bạn gửi sẽ được lưu và tự giao khi họ online lại."; }
+  else if (!p.connected) { ban.style.display = "block"; ban.textContent = "Đang kết nối tới " + S.cur + "…"; }
+  else ban.style.display = "none";
+  $("btnFile").disabled = !p;
+}
+function bubble(m) {
+  const d = document.createElement("div"); d.className = "m" + (m.direction === "out" ? " me" : ""); d.dataset.id = m.message_id;
+  d.append(document.createTextNode(m.content));
+  const s = document.createElement("small");
+  s.textContent = fmtTime(m.ts) + (m.direction === "out" ? (m.status === "ACKNOWLEDGED" ? "  ✓ đã nhận" : "  ⏳ đang chờ") : "");
+  d.append(s); return d;
+}
+function scrollEnd() { const e = $("msgs"); e.scrollTop = e.scrollHeight; }
+function addSys(text) { const d = document.createElement("div"); d.className = "sys"; d.textContent = text; $("msgs").append(d); scrollEnd(); }
+function fileCard(ev) {
+  let c = S.files.get(ev.transfer_id);
+  if (!c) {
+    c = document.createElement("div"); c.className = "file";
+    c.innerHTML = '<div class="t"></div><div class="bar"><i></i></div>';
+    S.files.set(ev.transfer_id, c); if (ev.peer_id === S.cur) { $("msgs").append(c); scrollEnd(); }
+  }
+  return c;
+}
+
+// ── actions ───────────────────────────────────────────────────────────────
+async function openChat(name) {
+  const r = await api("POST", "/api/chat", { peer: name });
+  if (!r.ok) { toast(`Không thể chat với ${name}: ${r.message || r.error}`, "bad"); return; }
+  S.cur = name; S.unread[name] = 0;
+  $("msgs").textContent = ""; S.msgs.clear();
+  const h = await api("GET", "/api/history?peer=" + encodeURIComponent(name));
+  (h.messages || []).forEach(m => { S.msgs.set(m.message_id, m); $("msgs").append(bubble(m)); });
+  for (const c of S.files.values()) if (c.dataset.peer === name) $("msgs").append(c);
+  if (!(h.messages || []).length) addSys("Bắt đầu cuộc trò chuyện với " + name);
+  scrollEnd(); api("POST", "/api/read", { peer: name });
+  renderPeers(); renderHeader(); $("input").focus();
+}
+async function sendText() {
+  const t = $("input").value; if (!S.cur || !t.trim()) return;
+  $("input").value = ""; autosize();
+  const r = await api("POST", "/api/send", { peer: S.cur, content: t });
+  if (!r.ok) { toast("Gửi thất bại: " + (r.message || r.error), "bad"); $("input").value = t; return; }
+  const m = { direction: "out", message_id: r.message_id, content: r.content, ts: r.ts, status: r.status, seq: r.seq };
+  S.msgs.set(m.message_id, m); $("msgs").append(bubble(m)); scrollEnd();
+}
+async function uploadFile(f) {
+  if (!S.cur || !f) return;
+  toast(`Đang gửi ${f.name} (${fmtSize(f.size)})…`);
+  try {
+    const r = await fetch(`/api/upload?peer=${encodeURIComponent(S.cur)}&name=${encodeURIComponent(f.name)}&token=${encodeURIComponent(TOKEN)}`, { method: "POST", body: f });
+    const j = await r.json(); if (!j.ok) toast("Gửi file thất bại: " + (j.message || j.error), "bad");
+  } catch (e) { toast("Gửi file thất bại: " + e, "bad"); }
+}
+function autosize() { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(140, t.scrollHeight) + "px"; }
+
+// ── events ────────────────────────────────────────────────────────────────
+function onEvent(ev) {
+  switch (ev.event) {
+    case "HELLO": S.me = ev.state.me; S.peers = ev.state.peers; S.unread = ev.state.unread || {};
+      $("svc").textContent = `C++ transport: ${ev.state.services.cpp ? "✔" : "✘"} · Java messaging: ${ev.state.services.java ? "✔" : "✘"}`;
+      renderMe(); renderPeers(); renderHeader(); break;
+    case "ME": S.me.status = ev.me.status; renderMe(); break;
+    case "PEERS": S.peers = ev.peers; renderPeers(); renderHeader(); break;
+    case "NOTICE": toast(ev.text, ev.level); break;
+    case "CONN": if (ev.peer_id === S.cur) { addSys(ev.connected ? "Đã kết nối TCP" : "Kết nối TCP bị ngắt" + (ev.reason ? " (" + ev.reason + ")" : "")); } break;
+    case "MESSAGE_RECEIVED":
+      if (ev.peer_id === S.cur) {
+        const m = { direction: "in", message_id: ev.message_id, content: ev.content, ts: ev.ts, seq: ev.seq };
+        S.msgs.set(m.message_id, m); $("msgs").append(bubble(m)); scrollEnd(); api("POST", "/api/read", { peer: ev.peer_id });
+      } else { S.unread[ev.peer_id] = (S.unread[ev.peer_id] || 0) + 1; renderPeers(); toast(`Tin mới từ ${ev.peer_id} (${S.unread[ev.peer_id]} chưa đọc)`); }
+      break;
+    case "MESSAGE_STATUS": {
+      const m = S.msgs.get(ev.message_id); if (m) { m.status = ev.status; const el = $("msgs").querySelector(`[data-id="${ev.message_id}"]`); if (el) el.replaceWith(bubble(m)); }
+      break; }
+    case "FILE_START": case "FILE_PROGRESS": {
+      const c = fileCard(ev); c.dataset.peer = ev.peer_id;
+      const pct = ev.percent || 0; c.querySelector("i").style.width = pct + "%";
+      c.querySelector(".t").textContent = `${ev.direction === "out" ? "⬆ Đang gửi" : "⬇ Đang nhận"} ${ev.file_name} (${fmtSize(ev.total)}) — ${pct}%`; break; }
+    case "FILE_DONE": {
+      const c = fileCard(ev); c.dataset.peer = ev.peer_id; c.classList.add("done"); c.querySelector("i").style.width = "100%";
+      c.querySelector(".t").textContent = ev.direction === "out" ? `✓ Đã gửi ${ev.file_name} (${fmtSize(ev.total)})` : `✓ Đã nhận ${ev.file_name} — lưu tại ${ev.path || "downloads/"}`; break; }
+    case "FILE_FAILED": {
+      const c = fileCard(ev); c.dataset.peer = ev.peer_id; c.classList.add("fail");
+      c.querySelector(".t").textContent = `✘ Truyền ${ev.file_name} thất bại: ${ev.reason}. File dở dang đã bị xóa.`; toast("Truyền file thất bại: " + ev.reason, "bad"); break; }
+    case "CONNECT_FAILED": if (ev.peer_id === S.cur) toast(`Chưa kết nối được tới ${ev.peer_id}: ${ev.reason} (sẽ tự thử lại)`, "warn"); break;
+  }
+}
+let ws, wsDelay = 500;
+function connect() {
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws?token=" + encodeURIComponent(TOKEN));
+  ws.onopen = () => { wsDelay = 500; };
+  ws.onmessage = e => { try { onEvent(JSON.parse(e.data)); } catch (err) { console.error(err); } };
+  ws.onclose = () => { $("meInfo").textContent = "mất kết nối Gateway, đang thử lại…"; setTimeout(connect, wsDelay); wsDelay = Math.min(wsDelay * 2, 8000); };
+}
+$("stOnline").onclick = () => api("POST", "/api/status", { status: "online" });
+$("stAway").onclick = () => api("POST", "/api/status", { status: "away" });
+$("btnLeave").onclick = async () => { await api("POST", "/api/leave", { peer: S.cur }); S.cur = null; $("msgs").innerHTML = '<div class="welcome"><p>Đã rời chat.</p></div>'; renderPeers(); renderHeader(); };
+$("btnFile").onclick = () => $("fileInput").click();
+$("fileInput").onchange = e => { uploadFile(e.target.files[0]); e.target.value = ""; };
+$("form").onsubmit = e => { e.preventDefault(); sendText(); };
+$("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendText(); } });
+$("input").addEventListener("input", autosize);
+if (!TOKEN) toast("Thiếu token: mở link do run_node.py in ra (có ?token=…)", "bad");
+connect();
+</script>
+</body>
+</html>

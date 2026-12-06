@@ -1,0 +1,12 @@
+# build
+services/cpp-transport/build/
+services/java-messaging/target/
+__pycache__/
+*.pyc
+# runtime
+data/
+downloads/
+*.db
+*.db-wal
+*.db-shm
+*.part
