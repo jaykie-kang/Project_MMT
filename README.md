@@ -70,6 +70,14 @@ Cần **Python 3.10+** (tick *Add python.exe to PATH*) và **Java 17+** (vd. Tem
 
 Bản build sẵn nằm trong `bin/`: `bin/windows/p2p_transport.exe` (cross-compile bằng MinGW-w64, OpenSSL 3.0.15 link tĩnh nên không cần DLL ngoài) và `bin/java-messaging.jar`. `run_node.py` chỉ dùng chúng khi không có bản tự build trong `services/*/build` hoặc `target`.
 
+### macOS: chạy nhanh không cần build
+Cần **Python 3.10+** (python.org; Python 3.9 đi kèm Xcode là quá cũ) và **Java 17+** (adoptium.net).
+1. Clone repo (khuyên dùng `git clone`), mở thư mục trong Finder, **double-click `start.command`** (hoặc `./start.command` trong Terminal).
+2. Nếu tải ZIP từ trình duyệt, macOS có thể chặn lần đầu: chuột phải `start.command` → **Open** → **Open**. Script tự gỡ cờ quarantine cho `bin/macos/p2p_transport`.
+3. Chat với máy khác trong LAN: `./start.command TenCuaBan`. Ctrl+C trong cửa sổ Terminal để tắt node.
+
+`bin/macos/p2p_transport` là bản universal (Intel + Apple Silicon, macOS 11+), do workflow `.github/workflows/prebuilt.yml` build trên máy macOS của GitHub; workflow này cũng chạy thử `e2e_basic.py` bằng bản build sẵn trên Windows và macOS thật.
+
 ### Windows (native)
 1. Cài: **Python 3.10+** (tick *Add to PATH*), **JDK 17**, **Maven**, **CMake**, **Visual Studio Build Tools** (workload *Desktop development with C++*), **OpenSSL** (bản "Win64 OpenSSL" của Shining Light, hoặc `vcpkg install openssl:x64-windows`).
 2. Mở *x64 Native Tools Command Prompt* → `set OPENSSL_ROOT_DIR=C:\Program Files\OpenSSL-Win64` → `scripts\build.bat`
