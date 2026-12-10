@@ -3,6 +3,10 @@ import asyncio
 import socket
 
 INTERVAL = 3.0
+# Nhóm multicast phụ: macOS không chuyển gói broadcast 255.255.255.255/127.255.255.255 cho các
+# instance khác trên CÙNG máy, nên khi demo nhiều node trên 1 máy Mac chúng không thấy nhau.
+# Gửi thêm cùng gói HELLO tới nhóm này (TTL 1, bật loopback) để các node cùng máy nhận được.
+LOCAL_GROUP = "239.255.99.99"
 
 
 def make_udp_socket(port: int) -> socket.socket:
@@ -15,6 +19,12 @@ def make_udp_socket(port: int) -> socket.socket:
             pass
     s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
     s.bind(("", port))
+    try:
+        s.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, socket.inet_aton(LOCAL_GROUP) + socket.inet_aton("0.0.0.0"))
+        s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_LOOP, 1)
+        s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 1)
+    except OSError:
+        pass                                          # không có multicast: vẫn dùng broadcast như cũ
     s.setblocking(False)
     return s
 
@@ -50,7 +60,7 @@ class Discovery:
     def __init__(self, name, tcp_port, get_status, on_hello, udp_port=9999, bcast=None):
         self.name, self.tcp_port, self.get_status, self.on_hello = name, tcp_port, get_status, on_hello
         self.udp_port = udp_port
-        self.targets = ["255.255.255.255", "127.255.255.255"] + list(bcast or [])
+        self.targets = ["255.255.255.255", "127.255.255.255", LOCAL_GROUP] + list(bcast or [])
         self.transport = None
 
     def announce(self):
