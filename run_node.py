@@ -62,7 +62,7 @@ def main():
     ap.add_argument("--http-host", default="127.0.0.1")
     ap.add_argument("--no-browser", action="store_true")
     ap.add_argument("--no-cpp", action="store_true", help="không chạy C++ transport (bạn tự chạy/debug nó trong Visual Studio)")
-    ap.add_argument("--drop-ack", type=int, default=0, help="TEST: % ACK bị bỏ (mô phỏng mất ACK)")
+    ap.add_argument("--drop-ack", type=int, default=0, help="TEST: %% ACK bị bỏ (mô phỏng mất ACK)")
     ap.add_argument("--crash-before-store", type=int, default=0, help="TEST T09: Java crash khi nhận tin thứ N, trước khi lưu Inbox")
     ap.add_argument("--retry-strategy", default="exp_jitter", choices=["fixed", "exp", "exp_jitter"])
     a = ap.parse_args()
