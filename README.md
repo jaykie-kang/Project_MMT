@@ -109,9 +109,10 @@ services/cpp-transport/build/test_framing     # framing: chia từng byte, gộp
 python3 tests/test_python_units.py            # UDP parse, failure detector, backoff+jitter, WebSocket, vector chung
 # E2E (chạy 2 node trước: --index 1 --name Quan, --index 2 --name Minh):
 python3 tests/e2e_basic.py                    # discovery, status, chat 2 chiều + ACK, thứ tự seq, unread, file 3 MB + 40 MB (SHA-256), chat khi đang truyền file, upload Web, lỗi file/offline
-python3 tests/e2e_fault.py                    # tự khởi động node: crash→pending→recovery, mất 40% ACK→dedup, crash+restart giữ Inbox, 1 peer chết không ảnh hưởng peer khác
+python3 tests/e2e_fault.py                    # tự khởi động node: crash→pending→recovery, mất 40% ACK→dedup, crash+restart giữ Inbox, crash trước khi lưu Inbox (T09), 4 peer gửi đồng thời 800 tin (T10), 1 peer chết không ảnh hưởng peer khác
 ```
-Bao phủ test case PDF: T02, T03, T04, T05, T06, T07, T08, T11, T12 (mức unit framing), T13; T01 (WS) được dùng bởi Console/benchmark. **Chưa có test tự động riêng** cho T09 (crash *trước* khi lưu Inbox), T10 (stress nhiều peer gửi đồng thời).
+Bao phủ test case PDF: T02, T03, T04, T05, T06, T07, T08, T09, T10, T11, T12 (mức unit framing), T13; T01 (WS) được dùng bởi Console/benchmark.
+T09 dùng cờ test `run_node.py --crash-before-store N`: Java dừng đột ngột (`halt`) khi nhận tin mới thứ N, trước khi ghi Inbox và trước khi ACK. T10: 4 peer gửi 100 tin/peer tới 1 node, đồng thời node đó gửi 100 tin tới từng peer (800 tin, 8 luồng). Log từng node của e2e_fault nằm ở `<data-dir tạm>/<tên>.log`.
 
 ## 6. Benchmark
 `python3 benchmarks/bench_messaging.py --sender Quan --receiver Minh --count 500 --size 1024 --runs 5` (kích thước 100/1024/10240). Chưa có số liệu mẫu trong repo — hãy chạy trên máy của nhóm và ghi cấu hình + trung bình ± độ lệch chuẩn vào báo cáo. Có thể so sánh retry strategy bằng `run_node.py --retry-strategy fixed|exp|exp_jitter` và mô phỏng mất ACK bằng `--drop-ack 40`.
