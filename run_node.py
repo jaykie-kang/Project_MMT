@@ -17,6 +17,13 @@ import time
 import webbrowser
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+# Console Windows (cp1252/cp1258) hoặc stdout bị chuyển hướng không in được tiếng Việt -> thay ký tự thay vì crash
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(errors="replace")
+    except (AttributeError, ValueError):
+        pass
+os.environ.setdefault("PYTHONIOENCODING", ":replace")   # áp dụng cho tiến trình con (hub.py)
 
 
 def find_transport():
