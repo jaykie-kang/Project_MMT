@@ -9,6 +9,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ok = True
 
 
+JAVA_HINT = ("Cai Java 17+: tai ban Temurin 17 tai https://adoptium.net/temurin/releases/?version=17"
+             + (" (hoac: brew install --cask temurin@17)" if sys.platform == "darwin" else "")
+             + ", cai xong mo lai cua so roi chay lai.")
+
+
 def fail(msg):
     global ok
     ok = False
@@ -19,12 +24,12 @@ if sys.version_info < (3, 10):
     fail(f"Can Python 3.10+ (dang co {sys.version.split()[0]}). Tai: https://www.python.org/downloads/ (tick 'Add python.exe to PATH')")
 
 if not shutil.which("java"):
-    fail("Khong tim thay 'java'. Cai JDK/JRE 17+ (vd: https://adoptium.net/) va mo lai cua so.")
+    fail("Khong tim thay 'java'. " + JAVA_HINT)
 else:
     out = subprocess.run(["java", "-version"], capture_output=True, text=True)
     m = re.search(r'version "(\d+)', out.stderr + out.stdout)
     if not m or int(m.group(1)) < 17:
-        fail("Can Java 17+ (dang co: " + ((out.stderr or out.stdout).splitlines() or ["?"])[0] + ")")
+        fail("Can Java 17+ (dang co: " + ((out.stderr or out.stdout).splitlines() or ["?"])[0] + "). " + JAVA_HINT)
 
 exe = "p2p_transport.exe" if os.name == "nt" else "p2p_transport"
 cands = [os.path.join(ROOT, "services", "cpp-transport", d, exe) for d in ("build", os.path.join("build", "Release"))]

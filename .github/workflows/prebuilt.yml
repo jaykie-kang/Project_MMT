@@ -48,6 +48,26 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: p2p_transport-macos-universal, path: out/p2p_transport }
 
+  # Trên nhánh claude/**: tự commit bản universal vào bin/macos/ để start.command dùng ngay
+  publish-macos:
+    needs: macos-universal
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/claude/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: p2p_transport-macos-universal, path: bin/macos }
+      - run: |
+          chmod +x bin/macos/p2p_transport
+          git add bin/macos/p2p_transport
+          git update-index --chmod=+x bin/macos/p2p_transport
+          if git diff --cached --quiet; then echo "không đổi"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "bin/macos: cập nhật p2p_transport universal (build bởi CI) [skip ci]"
+          git push
+
   smoke-test:
     needs: macos-universal
     strategy:
