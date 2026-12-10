@@ -179,7 +179,8 @@ async function openChat(name) {
   renderPeers(); renderHeader(); $("input").focus();
 }
 async function sendText() {
-  const t = $("input").value; if (!S.cur || !t.trim()) return;
+  const t = $("input").value; if (!t.trim()) return;
+  if (!S.cur) { toast("Chọn một người trong danh sách bên trái trước khi gửi tin.", "bad"); return; }
   $("input").value = ""; autosize();
   const r = await api("POST", "/api/send", { peer: S.cur, content: t });
   if (!r.ok) { toast("Gửi thất bại: " + (r.message || r.error), "bad"); $("input").value = t; return; }
@@ -241,7 +242,20 @@ $("btnLeave").onclick = async () => { await api("POST", "/api/leave", { peer: S.
 $("btnFile").onclick = () => $("fileInput").click();
 $("fileInput").onchange = e => { uploadFile(e.target.files[0]); e.target.value = ""; };
 $("form").onsubmit = e => { e.preventDefault(); sendText(); };
-$("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendText(); } });
+// Enter gửi tin. Bộ gõ tiếng Việt có ghép chữ (vd. bàn phím Vietnamese Telex của Windows) báo Enter là
+// key "Process"/keyCode 229 khi đang ghép: ghi nhớ rồi gửi ngay khi IME chốt chữ (compositionend).
+let sendAfterIme = false;
+$("input").addEventListener("keydown", e => {
+  const isEnter = e.key === "Enter" || e.code === "Enter" || e.code === "NumpadEnter";
+  if (!isEnter || e.shiftKey) return;
+  if (e.isComposing || e.keyCode === 229) { sendAfterIme = true; return; }
+  e.preventDefault(); sendText();
+});
+$("input").addEventListener("compositionend", () => {
+  if (!sendAfterIme) return;
+  sendAfterIme = false;
+  setTimeout(() => { $("input").value = $("input").value.replace(/\n$/, ""); sendText(); }, 0);
+});
 $("input").addEventListener("input", autosize);
 if (!TOKEN) toast("Thiếu token: mở link do run_node.py in ra (có ?token=…)", "bad");
 connect();
