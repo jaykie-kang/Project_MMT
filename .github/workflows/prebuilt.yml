@@ -68,6 +68,34 @@ jobs:
               commit -m "bin/macos: cập nhật p2p_transport universal (build bởi CI) [skip ci]"
           git push
 
+  # Python mới (3.15+) kiểm tra help string của argparse ngay lúc add_argument:
+  # một dấu % chưa escape làm run_node.py chết trước khi chạy. Chạy --help trên nhiều phiên bản.
+  python-compat:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ["3.10", "3.12", "3.14", "3.15"]
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          allow-prereleases: true
+      - name: --help của mọi script dùng argparse
+        shell: bash
+        run: |
+          python --version
+          python run_node.py --help > /dev/null
+          python benchmarks/bench_messaging.py --help > /dev/null
+          cd services/python-hub
+          python hub.py --help > /dev/null
+          python cli.py --help > /dev/null
+          echo "argparse OK"
+
   smoke-test:
     needs: macos-universal
     strategy:
