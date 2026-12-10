@@ -25,6 +25,10 @@ def find_transport():
         p = os.path.join(ROOT, "services", "cpp-transport", d, exe)
         if os.path.isfile(p):
             return p
+    if os.name == "nt":                                   # bản build sẵn cho Windows (start.bat)
+        p = os.path.join(ROOT, "bin", "windows", exe)
+        if os.path.isfile(p):
+            return p
     sys.exit("Chưa build C++ transport:\n  cd services/cpp-transport && cmake -B build && cmake --build build")
 
 
@@ -33,6 +37,8 @@ def java_cmd(args):
     if cp:
         return ["java", "-cp", cp, "chat.Main"] + args
     jar = os.path.join(ROOT, "services", "java-messaging", "target", "java-messaging.jar")
+    if not os.path.isfile(jar):
+        jar = os.path.join(ROOT, "bin", "java-messaging.jar")      # bản build sẵn (start.bat)
     if not os.path.isfile(jar):
         sys.exit("Chưa build Java service:\n  cd services/java-messaging && mvn -q package")
     return ["java", "-jar", jar] + args

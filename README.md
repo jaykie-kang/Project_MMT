@@ -61,6 +61,15 @@ Visual Studio mở được thư mục CMake, nên dùng cho **phần C++** (bui
 5. Chạy cả node, đứng debug C++ trong VS: ở dropdown *Startup item* chọn `p2p_transport (Quan, index 1)` (F5), đồng thời ở terminal: `python run_node.py --name Quan --index 1 --no-cpp`.
    Muốn chạy không debug thì bỏ `--no-cpp`.
 
+### Windows: chạy nhanh không cần build (cho người chấm)
+Cần **Python 3.10+** (tick *Add python.exe to PATH*) và **Java 17+** (vd. Temurin từ adoptium.net). Không cần CMake, Maven, Visual Studio hay OpenSSL.
+1. Clone hoặc tải ZIP repo, mở thư mục, **double-click `start.bat`**.
+2. Script kiểm tra Python/Java rồi mở 2 node demo trên cùng máy (Quan, Minh), mỗi node một cửa sổ, trình duyệt tự mở giao diện của từng node.
+3. Lần đầu Windows Firewall hỏi → **Allow** (mạng Private).
+4. Chat với máy khác trong LAN: `start.bat TenCuaBan` trên mỗi máy (tên khác nhau).
+
+Bản build sẵn nằm trong `bin/`: `bin/windows/p2p_transport.exe` (cross-compile bằng MinGW-w64, OpenSSL 3.0.15 link tĩnh nên không cần DLL ngoài) và `bin/java-messaging.jar`. `run_node.py` chỉ dùng chúng khi không có bản tự build trong `services/*/build` hoặc `target`.
+
 ### Windows (native)
 1. Cài: **Python 3.10+** (tick *Add to PATH*), **JDK 17**, **Maven**, **CMake**, **Visual Studio Build Tools** (workload *Desktop development with C++*), **OpenSSL** (bản "Win64 OpenSSL" của Shining Light, hoặc `vcpkg install openssl:x64-windows`).
 2. Mở *x64 Native Tools Command Prompt* → `set OPENSSL_ROOT_DIR=C:\Program Files\OpenSSL-Win64` → `scripts\build.bat`
