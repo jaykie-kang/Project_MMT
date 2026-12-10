@@ -8,16 +8,6 @@ on:
   workflow_dispatch:
 
 jobs:
-  udp-diag:
-    strategy:
-      matrix:
-        os: [macos-15, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - run: python3 scripts/udp_diag.py || python scripts/udp_diag.py
-        shell: bash
-
   macos-build:
     strategy:
       matrix:
