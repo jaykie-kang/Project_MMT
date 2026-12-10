@@ -79,8 +79,9 @@ def main():
                           "--download-dir", os.path.join(ddir, "downloads")])
             time.sleep(0.4)
         spawn("java", java_cmd(["--name", a.name, "--ctrl-port", str(ctrl), "--api-port", str(jport),
-                                "--db", os.path.join(ddir, "messages.db"), "--drop-ack", str(a.drop_ack),
-                                "--crash-before-store", str(a.crash_before_store)]))
+                                "--db", os.path.join(ddir, "messages.db"), "--drop-ack", str(a.drop_ack)]
+                               # chỉ truyền cờ test T09 khi dùng, để jar build cũ (chưa có cờ này) vẫn chạy được
+                               + (["--crash-before-store", str(a.crash_before_store)] if a.crash_before_store else [])))
         hub = [py, os.path.join(ROOT, "services", "python-hub", "hub.py"), "--name", a.name, "--tcp-port", str(tcp),
                "--ctrl-port", str(ctrl), "--java-port", str(jport), "--http-port", str(http), "--http-host", a.http_host,
                "--udp-port", str(a.udp_port), "--data-dir", a.data_dir, "--retry-strategy", a.retry_strategy]
