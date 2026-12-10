@@ -119,7 +119,7 @@ Web UI: danh sách online có trạng thái/unread, chat, ✓ đã nhận (ACK),
 
 Mỗi kết nối có **mutex ghi riêng** (không xen kẽ byte giữa các thread).
 
-## 5. Kiểm thử đã chạy (trong môi trường phát triển Linux)
+## 5. Kiểm thử đã chạy (Linux; CI chạy thêm `e2e_basic` trên Windows và macOS)
 
 ```bash
 services/cpp-transport/build/test_framing     # framing: chia từng byte, gộp frame, JSON sai, frame quá lớn, đóng giữa chừng, SHA-256, byte-exact với vector
@@ -132,7 +132,7 @@ Bao phủ test case PDF: T02, T03, T04, T05, T06, T07, T08, T09, T10, T11, T12 (
 T09 dùng cờ test `run_node.py --crash-before-store N`: Java dừng đột ngột (`halt`) khi nhận tin mới thứ N, trước khi ghi Inbox và trước khi ACK. T10: 4 peer gửi 100 tin/peer tới 1 node, đồng thời node đó gửi 100 tin tới từng peer (800 tin, 8 luồng). Log từng node của e2e_fault nằm ở `<data-dir tạm>/<tên>.log`.
 
 ## 6. Benchmark
-`python3 benchmarks/bench_messaging.py --sender Quan --receiver Minh --count 500 --size 1024 --runs 5` (kích thước 100/1024/10240). Chưa có số liệu mẫu trong repo — hãy chạy trên máy của nhóm và ghi cấu hình + trung bình ± độ lệch chuẩn vào báo cáo. Có thể so sánh retry strategy bằng `run_node.py --retry-strategy fixed|exp|exp_jitter` và mô phỏng mất ACK bằng `--drop-ack 40`.
+`python3 benchmarks/bench_messaging.py --sender Quan --receiver Minh --count 500 --size 1024 --runs 5` (kích thước 100/1024/10240). Kết quả đo (cấu hình máy, trung bình ± độ lệch chuẩn) được trình bày trong báo cáo của nhóm. Có thể so sánh retry strategy bằng `run_node.py --retry-strategy fixed|exp|exp_jitter` và mô phỏng mất ACK bằng `--drop-ack 40`.
 
 ## 7. Đối chiếu yêu cầu
 
@@ -147,9 +147,10 @@ T09 dùng cờ test `run_node.py --crash-before-store N`: Java dừng đột ng�
 | Phần mở rộng PDF (Sliding Window, Gossip, E2E encryption, NAT traversal) | ❌ chưa làm (đề ghi là tuỳ chọn) |
 | P2PShare: chunk 256 KiB, SHA-256 từng chunk + toàn file, giới hạn/sanitize, `.part`, mã lỗi | ✅ áp dụng cho truyền file |
 | P2PShare: Tracker, Bitfield, tải đa nguồn, Rarest First, Resume | ❌ **chưa làm** (là hệ thống riêng) |
-| Báo cáo, ảnh Wireshark, demo 2 máy | ⏳ nhóm tự làm (khung ở `docs/`) |
+| Báo cáo, ảnh Wireshark (UDP broadcast, TCP 3-way handshake) | ✅ trong báo cáo nộp kèm |
+| Demo 2 máy | ⏳ demo trực tiếp |
 
 ## 8. Ghi chú / hạn chế
-- Đã kiểm thử trên Linux; Windows/macOS có lớp tương thích Winsock trong `compat.hpp` nhưng **chưa được chạy thử**.
+- Kiểm thử đầy đủ trên Linux; Windows và macOS (Intel + Apple Silicon) được CI chạy `e2e_basic` bằng bản build sẵn trong `bin/`. Lớp tương thích Winsock nằm trong `compat.hpp`.
 - `peer_id` = tên → hai máy trùng tên sẽ xung đột. Chưa mã hoá/xác thực (token chỉ bảo vệ Gateway cục bộ).
-- Mã nguồn cũ `TCP/tcp_chat.*` (giao thức `MSG|len|…`) được thay bằng `services/cpp-transport`; vẫn có thể giữ trong repo để tham khảo. Các lỗi đã sửa so với bản cũ: gửi file và chat chung 1 socket (xen kẽ byte), `send()` không lặp đến khi gửi hết, `std::function` dùng trước khi include.
+- `services/cpp-transport` thay cho bản TCPChat đầu tiên của nhóm (giao thức `MSG|len|…`, đã gỡ khỏi repo, còn trong lịch sử git). Các lỗi đã sửa so với bản cũ: gửi file và chat chung 1 socket (xen kẽ byte), `send()` không lặp đến khi gửi hết, `std::function` dùng trước khi include.
