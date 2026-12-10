@@ -28,9 +28,11 @@ else:
 
 exe = "p2p_transport.exe" if os.name == "nt" else "p2p_transport"
 cands = [os.path.join(ROOT, "services", "cpp-transport", d, exe) for d in ("build", os.path.join("build", "Release"))]
-cands.append(os.path.join(ROOT, "bin", "windows", exe))
+plat = "windows" if os.name == "nt" else ("macos" if sys.platform == "darwin" else None)
+if plat:
+    cands.append(os.path.join(ROOT, "bin", plat, exe))
 if not any(os.path.isfile(p) for p in cands):
-    fail("Khong co " + exe + " (bin\\windows\\ hoac ban build trong services\\cpp-transport\\build)")
+    fail("Khong co " + exe + " (bin/" + str(plat) + "/ hoac ban build trong services/cpp-transport/build)")
 jars = [os.path.join(ROOT, "services", "java-messaging", "target", "java-messaging.jar"), os.path.join(ROOT, "bin", "java-messaging.jar")]
 if not any(os.path.isfile(p) for p in jars):
     fail("Khong co java-messaging.jar (bin\\ hoac services\\java-messaging\\target\\)")

@@ -25,8 +25,9 @@ def find_transport():
         p = os.path.join(ROOT, "services", "cpp-transport", d, exe)
         if os.path.isfile(p):
             return p
-    if os.name == "nt":                                   # bản build sẵn cho Windows (start.bat)
-        p = os.path.join(ROOT, "bin", "windows", exe)
+    prebuilt = {"nt": "windows", "darwin": "macos"}.get(os.name if os.name == "nt" else sys.platform)
+    if prebuilt:                                          # bản build sẵn (start.bat / start.command)
+        p = os.path.join(ROOT, "bin", prebuilt, exe)
         if os.path.isfile(p):
             return p
     sys.exit("Chưa build C++ transport:\n  cd services/cpp-transport && cmake -B build && cmake --build build")
