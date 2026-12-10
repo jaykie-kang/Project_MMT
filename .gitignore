@@ -1,1 +1,7 @@
 ﻿.vs/
+data/
+services/cpp-transport/build/
+services/java-messaging/target/
+__pycache__/
+*.pyc
+.DS_Store
