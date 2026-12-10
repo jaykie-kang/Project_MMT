@@ -49,6 +49,7 @@ def main():
     ap.add_argument("--no-browser", action="store_true")
     ap.add_argument("--no-cpp", action="store_true", help="không chạy C++ transport (bạn tự chạy/debug nó trong Visual Studio)")
     ap.add_argument("--drop-ack", type=int, default=0, help="TEST: % ACK bị bỏ (mô phỏng mất ACK)")
+    ap.add_argument("--crash-before-store", type=int, default=0, help="TEST T09: Java crash khi nhận tin thứ N, trước khi lưu Inbox")
     ap.add_argument("--retry-strategy", default="exp_jitter", choices=["fixed", "exp", "exp_jitter"])
     a = ap.parse_args()
 
@@ -71,7 +72,8 @@ def main():
                           "--download-dir", os.path.join(ddir, "downloads")])
             time.sleep(0.4)
         spawn("java", java_cmd(["--name", a.name, "--ctrl-port", str(ctrl), "--api-port", str(jport),
-                                "--db", os.path.join(ddir, "messages.db"), "--drop-ack", str(a.drop_ack)]))
+                                "--db", os.path.join(ddir, "messages.db"), "--drop-ack", str(a.drop_ack),
+                                "--crash-before-store", str(a.crash_before_store)]))
         hub = [py, os.path.join(ROOT, "services", "python-hub", "hub.py"), "--name", a.name, "--tcp-port", str(tcp),
                "--ctrl-port", str(ctrl), "--java-port", str(jport), "--http-port", str(http), "--http-host", a.http_host,
                "--udp-port", str(a.udp_port), "--data-dir", a.data_dir, "--retry-strategy", a.retry_strategy]

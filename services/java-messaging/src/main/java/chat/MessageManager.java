@@ -26,6 +26,8 @@ final class MessageManager {
     private final Db db;
     private final TransportClient transport;
     private final int dropAckPercent;                       // chỉ dùng để test T07 (mô phỏng mất ACK)
+    private final int crashBeforeStore;                     // chỉ dùng để test T09: crash khi nhận tin mới thứ N, TRƯỚC khi lưu Inbox
+    private final Set<String> incomingSeen = ConcurrentHashMap.newKeySet();
     private final Set<String> connected = ConcurrentHashMap.newKeySet();
     private final CopyOnWriteArrayList<Consumer<ObjectNode>> listeners = new CopyOnWriteArrayList<>();
     final AtomicLong received = new AtomicLong(), duplicates = new AtomicLong(), acksDropped = new AtomicLong();
@@ -33,8 +35,9 @@ final class MessageManager {
         Thread t = new Thread(r, "retry-timer"); t.setDaemon(true); return t;
     });
 
-    MessageManager(String me, Db db, TransportClient transport, int dropAckPercent) {
+    MessageManager(String me, Db db, TransportClient transport, int dropAckPercent, int crashBeforeStore) {
         this.me = me; this.db = db; this.transport = transport; this.dropAckPercent = dropAckPercent;
+        this.crashBeforeStore = crashBeforeStore;
     }
 
     void addListener(Consumer<ObjectNode> l) { listeners.add(l); }
@@ -118,6 +121,10 @@ final class MessageManager {
         }
         long seq = p.path("sequence_number").asLong();
         long ts = p.path("timestamp").asLong(System.currentTimeMillis());
+        if (crashBeforeStore > 0 && incomingSeen.add(id) && incomingSeen.size() == crashBeforeStore) {   // đếm message_id khác nhau
+            System.err.println("[java] TEST crash-before-store: halt trước khi lưu " + id);
+            Runtime.getRuntime().halt(137);                   // mô phỏng crash: không lưu, không ACK
+        }
         boolean isNew = db.insertInbox(id, from, seq, content.asText(), ts);   // bền trước khi ACK
         if (isNew) received.incrementAndGet(); else duplicates.incrementAndGet();
 
