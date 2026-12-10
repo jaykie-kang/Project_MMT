@@ -3,10 +3,12 @@ import asyncio
 import socket
 
 INTERVAL = 3.0
-# Nhóm multicast phụ: macOS không chuyển gói broadcast 255.255.255.255/127.255.255.255 cho các
-# instance khác trên CÙNG máy, nên khi demo nhiều node trên 1 máy Mac chúng không thấy nhau.
-# Gửi thêm cùng gói HELLO tới nhóm này (TTL 1, bật loopback) để các node cùng máy nhận được.
+# Nhóm multicast phụ CHỈ trên loopback (127.0.0.1): macOS không chuyển gói broadcast cho các instance
+# khác trên CÙNG máy (thậm chí báo "No route to host"), nên khi demo nhiều node trên 1 máy Mac chúng không
+# thấy nhau. Mỗi node gửi thêm HELLO tới nhóm này qua giao diện loopback; gói không ra khỏi máy.
+# (Đã kiểm tra trên macOS 15, Windows Server, Linux: chỉ cách "join + gửi qua 127.0.0.1" chạy được ở cả 3.)
 LOCAL_GROUP = "239.255.99.99"
+LOOPBACK = "127.0.0.1"
 
 
 def make_udp_socket(port: int) -> socket.socket:
@@ -20,9 +22,7 @@ def make_udp_socket(port: int) -> socket.socket:
     s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
     s.bind(("", port))
     try:
-        s.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, socket.inet_aton(LOCAL_GROUP) + socket.inet_aton("0.0.0.0"))
-        s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_LOOP, 1)
-        s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 1)
+        s.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, socket.inet_aton(LOCAL_GROUP) + socket.inet_aton(LOOPBACK))
     except OSError:
         pass                                          # không có multicast: vẫn dùng broadcast như cũ
     s.setblocking(False)
@@ -60,8 +60,18 @@ class Discovery:
     def __init__(self, name, tcp_port, get_status, on_hello, udp_port=9999, bcast=None):
         self.name, self.tcp_port, self.get_status, self.on_hello = name, tcp_port, get_status, on_hello
         self.udp_port = udp_port
-        self.targets = ["255.255.255.255", "127.255.255.255", LOCAL_GROUP] + list(bcast or [])
+        self.targets = ["255.255.255.255", "127.255.255.255"] + list(bcast or [])
         self.transport = None
+        self.local_tx = None                               # socket gửi HELLO tới LOCAL_GROUP qua loopback
+        try:
+            t = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            t.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(LOOPBACK))
+            t.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_LOOP, 1)
+            t.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 1)
+            t.setblocking(False)
+            self.local_tx = t
+        except OSError:
+            pass
 
     def announce(self):
         if not self.transport:
@@ -70,6 +80,11 @@ class Discovery:
         for t in self.targets:
             try:
                 self.transport.sendto(msg, (t, self.udp_port))
+            except OSError:
+                pass
+        if self.local_tx:
+            try:
+                self.local_tx.sendto(msg, (LOCAL_GROUP, self.udp_port))
             except OSError:
                 pass
 

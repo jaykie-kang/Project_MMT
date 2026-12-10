@@ -75,6 +75,8 @@ jobs:
       matrix:
         os: [windows-latest, macos-15-intel, macos-15]
     runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: "1"          # để script test in được tiếng Việt khi stdout bị chuyển hướng trên Windows
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
