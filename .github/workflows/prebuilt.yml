@@ -120,6 +120,11 @@ jobs:
         run: |
           chmod +x bin/macos/p2p_transport 2>/dev/null || true
           python scripts/check_env.py
+      - name: Liệt kê card mạng IPv4 (ctypes) + unit test Python
+        shell: bash
+        run: |
+          python -c "import sys; sys.path.insert(0, 'services/python-hub'); import discovery as d; r = d._ifaces_windows() if sys.platform == 'win32' else d._ifaces_posix(); print(r, d.local_ipv4()); assert r"
+          python tests/test_python_units.py
       - name: Chạy 2 node từ bản build sẵn + e2e_basic
         shell: bash
         run: |
