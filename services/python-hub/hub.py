@@ -122,6 +122,8 @@ class Hub:
                 self.peers.update(peer, ev["ip"], int(ev["port"]), "online")
                 self.cpp.send({"cmd": "PEER_UPSERT", "peer_id": peer, "ip": ev["ip"], "port": int(ev["port"])})
                 self.notice(f"{peer} ({ev['ip']}) đã kết nối tới (qua TCP)")
+            if not ev.get("incoming"):
+                self.peers.pin(peer)                          # mình chủ động nối tới IP hiện tại và thành công
             self.connected.add(peer)
             self.peers.heartbeat(peer)
             self.retry.reset(peer)
@@ -140,7 +142,17 @@ class Hub:
         elif t.startswith("FILE_"):
             self.broadcast(ev)
         elif t == "CONNECT_FAILED":
-            self.broadcast({"event": "CONNECT_FAILED", "peer_id": peer, "reason": ev.get("reason", "")})
+            reason = ev.get("reason", "")
+            if reason == "ALREADY_CONNECTING":                # lần nối trước vẫn đang chạy: không phải lỗi
+                return
+            if reason != "UNKNOWN_PEER" and peer not in self.connected:
+                nip = self.peers.next_addr(peer)             # thử IP khác của cùng peer (card khác/VPN)
+                p = self.peers.peers.get(peer)
+                if nip and p:
+                    self.cpp.send({"cmd": "PEER_UPSERT", "peer_id": peer, "ip": nip, "port": p.port})
+                    reason += f" -> thử địa chỉ khác {nip}"
+                    self.push_peers()
+            self.broadcast({"event": "CONNECT_FAILED", "peer_id": peer, "reason": reason})
 
     async def _drop_wanted_unless_pending(self, peer):
         """Peer chủ động rời chat: không tự nối lại, trừ khi còn tin PENDING cần giao cho họ."""

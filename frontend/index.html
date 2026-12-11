@@ -139,7 +139,9 @@ function renderHeader() {
   if (!has) { $("banner").style.display = "none"; return; }
   const p = peerOf(S.cur);
   $("hName").textContent = S.cur;
-  $("hInfo").textContent = p ? `${p.ip}:${p.port} · ${p.status} · ${p.connected ? "đã kết nối TCP" : "chưa có kết nối TCP"}` : "offline";
+  const others = p && p.ips ? p.ips.filter(x => x !== p.ip) : [];
+  $("hInfo").textContent = p ? `${p.ip}:${p.port} · ${p.status} · ${p.connected ? "đã kết nối TCP" : "chưa có kết nối TCP"}`
+    + (others.length ? ` · IP khác: ${others.join(", ")}` : "") : "offline";
   const ban = $("banner");
   if (!p) { ban.style.display = "block"; ban.textContent = S.cur + " đang offline. Tin bạn gửi sẽ được lưu và tự giao khi họ online lại."; }
   else if (!p.connected) { ban.style.display = "block"; ban.textContent = "Đang kết nối tới " + S.cur + "…"; }
