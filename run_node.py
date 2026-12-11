@@ -4,6 +4,9 @@
   python run_node.py --name Quan --index 1          # node 1: TCP 5001, ctrl 7101, java 7201, web 8081
   python run_node.py --name Minh --index 2          # node 2 trên cùng máy (cổng khác nhau)
   python run_node.py --name Lan                     # máy khác: dùng cổng mặc định (index 0)
+  python run_node.py --name Lan --bcast 192.168.1.20  # gửi HELLO thẳng tới IP máy kia nếu broadcast bị chặn
+
+Cổng TCP P2P bận (vd. macOS: AirPlay Receiver chiếm 5000) -> tự chọn cổng trống khác và in ra.
 
 Biến môi trường (dev): P2P_JAVA_CLASSPATH để chạy `java -cp ... chat.Main` thay vì jar.
 """
@@ -11,6 +14,7 @@ import argparse
 import os
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -52,10 +56,39 @@ def java_cmd(args):
     return ["java", "-jar", jar] + args
 
 
+def port_free(port, host=""):
+    """Thử bind TCP như C++/hub sẽ làm. macOS: AirPlay Receiver (Control Center) chiếm sẵn cổng 5000/7000."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        if os.name != "nt":                                   # bỏ qua TIME_WAIT; trên Windows cờ này cho "cướp" cổng nên không dùng
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind((host, port))
+        return True
+    except OSError:
+        return False
+    finally:
+        s.close()
+
+
+def pick_tcp_port(want, explicit):
+    """Cổng TCP P2P: nếu bận thì tự chọn cổng trống khác (peer biết cổng qua UDP HELLO nên đổi cổng vẫn chạy)."""
+    if port_free(want):
+        return want
+    why = " (macOS: thường do AirPlay Receiver chiếm cổng 5000)" if sys.platform == "darwin" and want == 5000 else ""
+    if explicit:
+        sys.exit(f"Cổng TCP {want} đang bị chương trình khác dùng{why}. Chọn cổng khác với --tcp-port.")
+    for p in list(range(5050, 5100)) + list(range(6000, 6100)):
+        if port_free(p):
+            print(f"[run] Cổng TCP {want} đang bận{why} -> dùng cổng {p} thay thế.", flush=True)
+            return p
+    sys.exit(f"Không tìm được cổng TCP trống (cổng {want} bận{why}).")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True)
     ap.add_argument("--index", type=int, default=0, help="0 = cổng mặc định; N>0 = cộng offset N (chạy nhiều node/1 máy)")
+    ap.add_argument("--tcp-port", type=int, default=0, help="cổng TCP P2P (mặc định 5000+index; bận thì tự chọn cổng khác)")
     ap.add_argument("--data-dir", default=os.path.join(ROOT, "data"))
     ap.add_argument("--udp-port", type=int, default=9999)
     ap.add_argument("--bcast", default="")
@@ -69,10 +102,27 @@ def main():
 
     i = a.index
     tcp, ctrl, jport, http = 5000 + i, 7100 + i, 7200 + i, 8080 + i
+    checks = [("Java API", jport, "127.0.0.1"), ("Web UI", http, a.http_host)]
+    if not a.no_cpp:                                       # --no-cpp: C++ do bạn tự chạy, nó đã giữ cổng ctrl
+        checks.insert(0, ("điều khiển C++", ctrl, "127.0.0.1"))
+    for label, port, host in checks:
+        if not port_free(port, host):
+            sys.exit(f"Cổng {label} {port} đang bận (có thể một node khác đang chạy với --index {i}). "
+                     f"Hãy tắt node đó hoặc dùng --index khác.")
+    if a.tcp_port:
+        tcp = a.tcp_port
+    if not a.no_cpp:
+        tcp = pick_tcp_port(tcp, bool(a.tcp_port))
     ddir = os.path.join(a.data_dir, a.name)
     os.makedirs(ddir, exist_ok=True)
     py = sys.executable
     procs = []
+
+    def on_term(*_):                                       # kill/Ctrl+Break: vẫn tắt các tiến trình con
+        raise KeyboardInterrupt
+    for sig in ("SIGTERM", "SIGBREAK"):
+        if hasattr(signal, sig):
+            signal.signal(getattr(signal, sig), on_term)
 
     def spawn(label, cmd):
         print(f"[run] {label}: {' '.join(cmd)}", flush=True)

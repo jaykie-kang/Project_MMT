@@ -96,7 +96,9 @@ python3 run_node.py --name Minh --index 2      # terminal 2
 python3 services/python-hub/cli.py --name Quan # (tuỳ chọn) giao diện Console của node Quan
 ```
 **Nhiều máy cùng LAN**: mỗi máy `python3 run_node.py --name <TênDuyNhất>` (cổng mặc định). Tên phải **duy nhất** (là `peer_id`).
-Nếu broadcast không qua được: thêm `--bcast 192.168.1.255`. Windows: cho phép Python/`p2p_transport.exe`/`java` qua Firewall (UDP 9999, TCP 5000).
+Discovery gửi HELLO tới broadcast của **từng card mạng IPv4** (máy Windows có card ảo Hyper-V/WSL/VPN vẫn ra đúng card LAN), trả lời unicast cho máy vừa gửi HELLO, và khi một máy kết nối TCP tới thì máy kia tự thêm máy đó vào danh sách. Vì vậy chỉ cần một chiều nhìn thấy nhau là đủ. Dòng `[discovery] ... card mạng IPv4: ...` in lúc khởi động cho biết đang broadcast ra card nào.
+Nếu vẫn không thấy nhau: thêm `--bcast <IP máy kia>` (hoặc `192.168.1.255`; nhiều địa chỉ cách nhau dấu phẩy). Windows: cho phép Python/`p2p_transport.exe`/`java` qua Firewall (UDP 9999, TCP 5000). macOS: cho phép đúng file `python3` đang chạy (vd. Anaconda) trong Firewall.
+**macOS và cổng 5000**: AirPlay Receiver chiếm sẵn cổng 5000, nên `run_node.py` tự chọn cổng TCP trống khác (in ra `dùng cổng 5050 thay thế`); máy khác biết cổng mới qua HELLO. Muốn cố định cổng: `--tcp-port 5055`.
 Link Web UI (kèm token phiên) được in ra khi node khởi động; Gateway chỉ lắng nghe `127.0.0.1`.
 
 ### Lệnh Console (đúng đề)

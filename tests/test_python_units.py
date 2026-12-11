@@ -25,6 +25,40 @@ class TestUdp(unittest.TestCase):
         self.assertIsNone(discovery.parse_hello(b"\xff\xfe"))
 
 
+class TestDiscoveryTargets(unittest.TestCase):
+    def test_directed_broadcast(self):
+        import socket
+        b = discovery._directed(socket.inet_aton("192.168.1.37"), socket.inet_aton("255.255.255.0"))
+        self.assertEqual(socket.inet_ntoa(b), "192.168.1.255")
+        b = discovery._directed(socket.inet_aton("10.1.2.3"), socket.inet_aton("255.255.0.0"))
+        self.assertEqual(socket.inet_ntoa(b), "10.1.255.255")
+
+    def test_local_ipv4(self):
+        for ip, bcast in discovery.local_ipv4():           # máy CI luôn có ít nhất 1 card, nhưng không ép
+            self.assertFalse(ip.startswith("127."))
+            self.assertTrue(bcast.endswith("255") or bcast.count(".") == 3)
+
+    def test_targets_include_peers_and_extra(self):
+        d = discovery.Discovery("me", 5000, lambda: "online", None, bcast=["10.9.9.255"],
+                                peer_ips=lambda: ["192.168.7.20", "127.0.0.1", "192.168.7.20"])
+        t = d.targets
+        self.assertIn("255.255.255.255", t)
+        self.assertIn("10.9.9.255", t)
+        self.assertEqual(t.count("192.168.7.20"), 1)          # unicast tới peer đã biết, không trùng
+        self.assertNotIn("127.0.0.1", t)
+
+    def test_unicast_reply_rate_limited(self):
+        sent = []
+
+        class T:
+            def sendto(self, data, addr):
+                sent.append(addr)
+        d = discovery.Discovery("me", 5000, lambda: "online", None)
+        d.transport = T()
+        d.reply("192.168.7.20"); d.reply("192.168.7.20"); d.reply("127.0.0.1")
+        self.assertEqual(sent, [("192.168.7.20", 9999)])
+
+
 class TestFailureDetector(unittest.TestCase):
     def test_states(self):
         t = peers.PeerTable()

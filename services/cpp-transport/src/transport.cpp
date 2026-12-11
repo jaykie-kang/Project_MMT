@@ -225,6 +225,19 @@ void Transport::handleIncoming(socket_t s) {
     return;
   }
 
+  // Địa chỉ thật của peer (IP nguồn của kết nối + cổng lắng nghe trong HELLO): để phía nhận vẫn biết
+  // peer khi UDP discovery chỉ chạy một chiều (vd. máy Mac không nhận được broadcast từ Windows).
+  std::string ip;
+  sockaddr_in ra{}; socklen_t rl = sizeof ra;
+  char buf[INET_ADDRSTRLEN] = {0};
+  if (getpeername(s, reinterpret_cast<sockaddr *>(&ra), &rl) == 0 && ra.sin_family == AF_INET &&
+      inet_ntop(AF_INET, &ra.sin_addr, buf, sizeof buf)) ip = buf;
+  int lport = h.value("listen_port", 0);
+  if (!ip.empty() && lport > 0 && lport < 65536) {
+    std::lock_guard<std::mutex> l(mu_);
+    if (!addrs_.count(peer)) addrs_[peer] = Addr{ip, lport};   // UDP đã biết thì giữ nguyên
+  }
+
   auto c = std::make_shared<Conn>();
   c->sock = s; c->peer = peer; c->initiator = peer; c->lastRecvMs = nowMs();
   {
@@ -233,7 +246,7 @@ void Transport::handleIncoming(socket_t s) {
     if (!send_frame(s, hello("CHAT"))) { c->kill(); }
   }
   set_recv_timeout(s, 0);
-  emit({{"event", "PEER_UP"}, {"peer_id", peer}});
+  emit({{"event", "PEER_UP"}, {"peer_id", peer}, {"incoming", true}, {"ip", ip}, {"port", lport}});
   chatReceiver(c);                                    // chạy ngay trên thread này
 }
 

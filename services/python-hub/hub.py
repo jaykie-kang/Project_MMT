@@ -37,7 +37,8 @@ class Hub:
         self.cpp = LineClient("cpp", "127.0.0.1", a.ctrl_port, self.on_cpp, self.on_cpp_connect)
         self.java = LineClient("java", "127.0.0.1", a.java_port, self.on_java, self.on_java_connect)
         self.disc = Discovery(self.name, a.tcp_port, lambda: self.status, self.on_hello, a.udp_port,
-                              [x for x in a.bcast.split(",") if x])
+                              [x.strip() for x in a.bcast.split(",") if x.strip()],
+                              peer_ips=lambda: [p.ip for p in self.peers.peers.values()])
         self.gateway = Gateway(self, a.http_host, a.http_port, self.token,
                                os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "frontend", "index.html"))
 
@@ -115,6 +116,12 @@ class Hub:
             self.connected = set(ev.get("connected", []))
             self.push_peers()
         elif t == "PEER_UP":
+            if peer not in self.peers.peers and ev.get("ip") and ev.get("port"):
+                # Peer tự kết nối TCP tới mình nhưng mình chưa nghe được UDP HELLO của họ (broadcast một chiều,
+                # firewall...): ghi nhận luôn theo IP nguồn + cổng trong HELLO để hai bên đều thấy nhau.
+                self.peers.update(peer, ev["ip"], int(ev["port"]), "online")
+                self.cpp.send({"cmd": "PEER_UPSERT", "peer_id": peer, "ip": ev["ip"], "port": int(ev["port"])})
+                self.notice(f"{peer} ({ev['ip']}) đã kết nối tới (qua TCP)")
             self.connected.add(peer)
             self.peers.heartbeat(peer)
             self.retry.reset(peer)
@@ -245,7 +252,7 @@ def parse_args(argv=None):
     p.add_argument("--http-port", type=int, default=8080)
     p.add_argument("--http-host", default="127.0.0.1")
     p.add_argument("--udp-port", type=int, default=9999)
-    p.add_argument("--bcast", default="", help="địa chỉ broadcast bổ sung, ví dụ 192.168.1.255")
+    p.add_argument("--bcast", default="", help="địa chỉ gửi HELLO bổ sung, cách nhau dấu phẩy: broadcast (192.168.1.255) hoặc IP máy kia (192.168.1.20)")
     p.add_argument("--status", choices=["online", "away"], default="online")
     p.add_argument("--data-dir", default="data")
     p.add_argument("--token", default="")
