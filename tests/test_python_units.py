@@ -72,6 +72,37 @@ class TestFailureDetector(unittest.TestCase):
         self.assertEqual([(e, x.name) for e, x in t.sweep()], [("OFFLINE", "A")])
         self.assertNotIn("A", t.peers)
 
+    def test_multi_ip_no_flapping(self):
+        t = peers.PeerTable()
+        t.update("A", "192.168.1.5", 5000, "online")
+        for _ in range(3):                                  # HELLO tới từ 2 card xen kẽ: không nhảy IP
+            self.assertNotIn("ADDR", t.update("A", "172.29.72.34", 5000, "online"))
+            self.assertNotIn("ADDR", t.update("A", "192.168.1.5", 5000, "online"))
+        self.assertEqual(t.peers["A"].ip, "192.168.1.5")
+        self.assertEqual(t.peers["A"].to_json(False)["ips"], ["172.29.72.34", "192.168.1.5"])
+        self.assertEqual(t.next_addr("A"), "172.29.72.34")  # nối thất bại -> thử IP kia
+        self.assertEqual(t.next_addr("A"), "192.168.1.5")
+        t.pin("A")
+        t.peers["A"].addrs["192.168.1.5"] -= 60             # IP đã kết nối được thì giữ dù lâu không nghe HELLO
+        t.update("A", "172.29.72.34", 5000, "online")
+        self.assertEqual(t.peers["A"].ip, "192.168.1.5")
+
+    def test_addr_switch_when_old_ip_gone(self):
+        t = peers.PeerTable()
+        t.update("A", "10.0.0.2", 5000, "online")
+        t.peers["A"].addrs["10.0.0.2"] -= 60                 # đổi mạng: IP cũ im lặng
+        self.assertIn("ADDR", t.update("A", "10.0.0.9", 5000, "online"))
+        self.assertIn("ADDR", t.update("A", "10.0.0.9", 5050, "online"))   # cổng đổi
+        self.assertEqual((t.peers["A"].ip, t.peers["A"].port), ("10.0.0.9", 5050))
+        self.assertIsNone(t.next_addr("A"))                  # chỉ còn 1 IP
+
+    def test_loopback_replaced_by_real_ip(self):
+        t = peers.PeerTable()
+        t.update("A", "127.0.0.1", 5000, "online")
+        self.assertIn("ADDR", t.update("A", "192.168.1.5", 5000, "online"))
+        self.assertNotIn("ADDR", t.update("A", "127.0.0.1", 5000, "online"))
+        self.assertEqual(t.peers["A"].ip, "192.168.1.5")
+
     def test_status_change(self):
         t = peers.PeerTable(); t.update("A", "10.0.0.2", 5000, "online")
         self.assertIn("STATUS", t.update("A", "10.0.0.2", 5000, "away"))

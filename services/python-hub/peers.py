@@ -16,13 +16,15 @@ class Peer:
     last_udp: float = field(default_factory=time.monotonic)
     last_hb: float = 0.0
     order: int = 0
+    addrs: dict = field(default_factory=dict)   # mọi IP đã nghe HELLO từ peer -> lúc nghe gần nhất
+    pinned: bool = False                        # ip hiện tại đã kết nối TCP thành công -> giữ nguyên
 
     def last_seen(self) -> float:
         return max(self.last_udp, self.last_hb)
 
     def to_json(self, connected: bool):
         return {"name": self.name, "ip": self.ip, "port": self.port, "status": self.status,
-                "state": self.state, "connected": connected}
+                "state": self.state, "connected": connected, "ips": sorted(self.addrs)}
 
 
 class PeerTable:
@@ -31,25 +33,57 @@ class PeerTable:
         self._counter = 0
 
     def update(self, name, ip, port, status):
-        """Gọi khi nhận UDP HELLO. Trả về danh sách thay đổi: 'NEW','ADDR','STATUS','RECOVERED'."""
+        """Gọi khi nhận UDP HELLO. Trả về danh sách thay đổi: 'NEW','ADDR','STATUS','RECOVERED'.
+
+        Một peer có thể gửi HELLO qua nhiều card (LAN, Wi-Fi, Radmin/ZeroTier, vEthernet WSL/Hyper-V...), nên
+        ta nhận được nó từ nhiều IP. Giữ tất cả làm ứng viên, KHÔNG nhảy qua lại theo gói mới nhất: chỉ đổi IP
+        khi IP đang dùng không còn nghe thấy, hoặc khi kết nối tới IP đó thất bại (next_addr)."""
+        now = time.monotonic()
         changes = []
         p = self.peers.get(name)
         if p is None:
             self._counter += 1
-            self.peers[name] = Peer(name, ip, port, status, order=self._counter)
+            self.peers[name] = Peer(name, ip, port, status, order=self._counter, addrs={ip: now})
             return ["NEW"]
-        if (ip != p.ip and not ip.startswith("127.")) or port != p.port:
-            if port != p.port or not p.ip or p.ip.startswith("127.") or not ip.startswith("127."):
-                p.ip, p.port = ip, port
+        p.addrs[ip] = now
+        for old in [a for a, t in p.addrs.items() if now - t > OFFLINE_AFTER]:
+            del p.addrs[old]
+        if port != p.port:                                   # node khởi động lại với cổng khác
+            p.port, p.ip, p.pinned = port, ip, False
+            changes.append("ADDR")
+        elif ip != p.ip and not p.pinned:
+            cur_alive = p.ip in p.addrs and not p.ip.startswith("127.")
+            if not cur_alive or (p.ip.startswith("127.") and not ip.startswith("127.")):
+                p.ip = ip                                    # IP cũ không còn nghe thấy / thay loopback bằng IP thật
                 changes.append("ADDR")
         if status != p.status:
             p.status = status
             changes.append("STATUS")
         if p.state != "ONLINE":
             changes.append("RECOVERED")
-        p.last_udp = time.monotonic()
+        p.last_udp = now
         p.state = "ONLINE"
         return changes
+
+    def next_addr(self, name):
+        """Kết nối tới IP hiện tại thất bại: chuyển sang IP ứng viên kế tiếp (nếu có). Trả về IP mới hoặc None."""
+        p = self.peers.get(name)
+        if not p:
+            return None
+        cands = [a for a in p.addrs if not a.startswith("127.")] or list(p.addrs)
+        if len(cands) < 2 and p.ip in cands:
+            return None
+        k = (cands.index(p.ip) + 1) % len(cands) if p.ip in cands else 0
+        p.ip, p.pinned = cands[k], False
+        return p.ip
+
+    def pin(self, name, ip=None):
+        """Kết nối TCP thành công: giữ IP này (ip=None -> IP hiện tại)."""
+        p = self.peers.get(name)
+        if p:
+            if ip:
+                p.ip = ip
+            p.pinned = True
 
     def heartbeat(self, name):
         p = self.peers.get(name)
